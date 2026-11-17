@@ -40,8 +40,22 @@ export function StrengthMeter({ pw }: { pw: string }) {
 
 type Mode = 'login' | 'signup' | 'recover'
 
-export function AuthScreen({ signupOpen, invite, onOpened }: { signupOpen: boolean; invite?: string; onOpened: (o: Opened, isNew: boolean) => void }) {
-  const [mode, setMode] = useState<Mode>(signupOpen || invite ? 'signup' : 'login')
+/** GitHub's mark, for "Continue with GitHub". */
+function GitHubMark() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden>
+      <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+    </svg>
+  )
+}
+
+export function AuthScreen({ signupOpen, invite, github, githubResult, onOpened }: {
+  signupOpen: boolean; invite?: string; github?: boolean; githubResult?: string; onOpened: (o: Opened, isNew: boolean) => void
+}) {
+  const [mode, setMode] = useState<Mode>(githubResult === 'signup' || signupOpen || invite ? 'signup' : 'login')
+  // A GitHub sign-in that still needs a 2FA code, or a new account.
+  const [ghTotp, setGhTotp] = useState(githubResult === 'totp')
+  const [ghSignup, setGhSignup] = useState<{ login: string; email: string } | null>(null)
   const [invitation, setInvitation] = useState<{ email: string; team?: string } | null>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -60,6 +74,25 @@ export function AuthScreen({ signupOpen, invite, onOpened }: { signupOpen: boole
       () => { setError('This invitation is invalid or has expired. Ask for a new one.'); if (!signupOpen) setMode('login') },
     )
   }, [invite, signupOpen])
+  useEffect(() => {
+    if (githubResult !== 'signup') return
+    api<{ login: string; email?: string; exists?: boolean; signupOpen?: boolean }>('GET', '/api/auth/github/pending').then(
+      (p) => {
+        if (p.exists) {
+          setMode('login')
+          setEmail(p.email ?? '')
+          setError(`An account for ${p.email} already exists. Sign in with your master password, then connect GitHub in Account & security.`)
+        } else if (!p.signupOpen && !invite) {
+          setMode('login')
+          setError(`@${p.login} isn't connected to an account here, and sign-up is closed. Ask an admin for an invitation.`)
+        } else {
+          setGhSignup({ login: p.login, email: p.email ?? '' })
+          if (p.email) setEmail(p.email)
+        }
+      },
+      () => { setMode('login'); setError('That GitHub sign-in has expired. Try again.') },
+    )
+  }, [githubResult, invite])
   const invited = mode === 'signup' && !!invitation
 
   const switchMode = (m: Mode) => {
@@ -75,12 +108,18 @@ export function AuthScreen({ signupOpen, invite, onOpened }: { signupOpen: boole
     if (busy) return
     setError('')
     const em = email.trim()
-    if (!/^[^@\s]+@[^@\s]+$/.test(em)) return setError('Enter your email address.')
+    if (!ghTotp && !/^[^@\s]+@[^@\s]+$/.test(em)) return setError('Enter your email address.')
     if (mode !== 'login') {
       if (password.length < MIN_PASSWORD) return setError(`Use at least ${MIN_PASSWORD} characters.`)
       if (password !== confirm) return setError("Passwords don't match.")
     }
     try {
+      if (ghTotp) {
+        setBusy('Signing in…')
+        await api('POST', '/api/auth/github/finish', { totp })
+        location.replace('/') // signed in: the lock screen asks for the master password
+        return
+      }
       if (mode === 'login') {
         if (!prepared.current) {
           setBusy('Deriving keys…')
@@ -90,7 +129,7 @@ export function AuthScreen({ signupOpen, invite, onOpened }: { signupOpen: boole
         onOpened(await login(em, prepared.current, totp), false)
       } else if (mode === 'signup') {
         setBusy('Creating your encrypted vault…')
-        onOpened(await signup(em, password, invited ? invite : undefined), true)
+        onOpened(await signup(em, password, invited ? invite : undefined, !!ghSignup), true)
       } else {
         setBusy('Recovering vault…')
         onOpened(await recover(em, code, password), false)
@@ -116,15 +155,19 @@ export function AuthScreen({ signupOpen, invite, onOpened }: { signupOpen: boole
 
   return (
     <Shell apart={!busy && !needTotp}>
-      <h1>{needTotp ? 'Two-factor code' : titles[mode]}</h1>
-      <p className="sub">{needTotp ? 'Enter the 6-digit code from your authenticator app.' : subs[mode]}</p>
+      <h1>{needTotp || ghTotp ? 'Two-factor code' : ghSignup && mode === 'signup' ? 'Finish signing up' : titles[mode]}</h1>
+      <p className="sub">{needTotp || ghTotp
+        ? `Enter the 6-digit code from your authenticator app${ghTotp ? ' to finish signing in with GitHub' : ''}.`
+        : ghSignup && mode === 'signup'
+          ? `Signed in to GitHub as @${ghSignup.login}. Choose a master password: it encrypts your vault in this browser, and you'll type it to unlock after signing in with GitHub.`
+          : subs[mode]}</p>
 
       <form onSubmit={submit} noValidate autoComplete="on">
-        {!needTotp && (
+        {!needTotp && !ghTotp && (
           <>
             <label className="fld">
               <span>Email</span>
-              <input className="input" type="email" autoComplete="username" value={email} autoFocus={!invited} readOnly={invited}
+              <input className="input" type="email" autoComplete="username" value={email} autoFocus={!invited} readOnly={invited || (!!ghSignup?.email && mode === 'signup')}
                 onChange={(e) => { setEmail(e.target.value); prepared.current = null }} />
             </label>
             {mode === 'recover' && (
@@ -149,7 +192,7 @@ export function AuthScreen({ signupOpen, invite, onOpened }: { signupOpen: boole
             )}
           </>
         )}
-        {needTotp && (
+        {(needTotp || ghTotp) && (
           <label className="fld">
             <span>Code</span>
             <input className="input mono otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={totp} autoFocus
@@ -162,12 +205,20 @@ export function AuthScreen({ signupOpen, invite, onOpened }: { signupOpen: boole
         )}
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="btn primary lg wide" type="submit" disabled={!!busy}>
-          {busy || (needTotp ? 'Verify' : mode === 'login' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Reset password')}
+          {busy || (needTotp || ghTotp ? 'Verify' : mode === 'login' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Reset password')}
         </button>
       </form>
+      {github && !needTotp && !ghTotp && !ghSignup && mode !== 'recover' && (
+        <>
+          <div className="auth-or"><span>or</span></div>
+          <a className="btn lg wide github-btn" href="/api/auth/github/start?mode=login"><GitHubMark /> Continue with GitHub</a>
+        </>
+      )}
 
       <div className="auth-links">
-        {needTotp ? (
+        {ghTotp ? (
+          <button className="link" onClick={() => { setGhTotp(false); setTotp(''); setMode('login') }}>Cancel</button>
+        ) : needTotp ? (
           <button className="link" onClick={() => { setNeedTotp(false); setTotp('') }}>Back</button>
         ) : (
           <>

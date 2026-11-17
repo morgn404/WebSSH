@@ -50,7 +50,8 @@
 ### Security and privacy
 - **Zero-knowledge vault.** Your master password never leaves the browser; everything in the vault is encrypted with AES-256-GCM before syncing.
 - **End-to-end sessions.** Optionally run the SSH client itself in your browser (WebAssembly), so the gateway only relays encrypted bytes and never sees your password, key or terminal.
-- **Two-factor sign-in** (TOTP), a one-time **recovery code**, auto-lock, and an **activity log** that records connections but never terminal contents.
+- **Sign in with GitHub** (optional), **two-factor sign-in** (TOTP), a one-time **recovery code**, auto-lock, and an **activity log** that records connections but never terminal contents.
+- **Pick up where you left off.** After a reload, your open windows come back: sessions still running reattach with their recent output, the rest reconnect to the same host. Optionally keep the vault unlocked on a device you trust.
 
 ### Teams
 - **Shared vaults** with roles (owner, admin, member, viewer). Share a host and its key, jump hosts, snippet and trusted host key come along.
@@ -147,7 +148,19 @@ All settings are environment variables.
 | `WEBSSH_ALLOWED_ORIGINS` | none | Extra origins (`host:port`, comma-separated) allowed to call the API. |
 | `WEBSSH_AI` | `false` | Turn on the AI helper. Also needs `ANTHROPIC_API_KEY`. |
 | `WEBSSH_AI_MODEL` | `claude-opus-5-5` | Model the AI helper uses. |
+| `WEBSSH_GITHUB_CLIENT_ID` / `WEBSSH_GITHUB_CLIENT_SECRET` | none | Turn on **Sign in with GitHub** (see below). |
+| `WEBSSH_PUBLIC_URL` | from the request | The address people use, e.g. `https://ssh.example.com`. Set it if the GitHub callback URL comes out wrong behind your proxy. |
 | `WEBSSH_RECORDING_DAYS` | `30` | How long session recordings are kept. `0` keeps them until deleted. Recording itself is switched on or off in Gateway admin → Policy (on by default). |
+
+### Sign in with GitHub
+
+1. On GitHub: **Settings → Developer settings → OAuth Apps → New OAuth App**.
+   - Homepage URL: `https://ssh.example.com`
+   - Authorization callback URL: `https://ssh.example.com/api/auth/github/callback`
+2. Copy the **Client ID**, generate a **client secret**, and set `WEBSSH_GITHUB_CLIENT_ID` and `WEBSSH_GITHUB_CLIENT_SECRET` (in Dokploy: the app's Environment tab), then redeploy.
+3. **Continue with GitHub** appears on the sign-in page. Existing accounts connect GitHub under **Account & security**; new people can sign up with GitHub (sign-up rules and invitations still apply).
+
+GitHub replaces the email-and-password step only: you still unlock the vault with your master password, which GitHub never sees. Accounts with 2FA still enter their code.
 
 ---
 
@@ -208,6 +221,9 @@ vault items ── AES-256-GCM(vault key, aad = item id) ──▶ server (opaqu
 - **Resume** requires a per-session token usable only by the same account. While detached, the gateway stops reading from the server instead of buffering without limit.
 - **End-to-end sessions:** the gateway records destination, duration and byte counts only. The WebAssembly client is served by your own gateway, so you still trust its code; what you gain is that a compromised gateway *at runtime* sees nothing.
 - **Session sharing:** links are random tokens (stored hashed) that only work for accounts on the same gateway. *Watch and type* lets others run commands as you, so share it with care; it ends when you stop it or the session closes.
+- **Sign in with GitHub** proves who you are to the gateway; it can't open your vault, which still needs the master password. The OAuth `state` is checked against a cookie in your browser, 2FA still applies, and a GitHub account that isn't linked yet is never matched to an existing account by email.
+- **Keep me unlocked on this device** (off by default) stores the vault key in the browser as a non-extractable WebCrypto key: pages from your gateway can use it, but its bytes can't be read out. Anyone who can use that browser profile can open your vault, so only turn it on for your own devices. Locking, signing out or turning it off deletes it.
+- **Reopened windows** are remembered in the browser without credentials (host, window position, and the gateway's resume token).
 - **Command history** records a line only if the server echoed it (so a password typed at a prompt isn't kept) and never one that starts with a space.
 - **CLI forwards** use a hashed bearer token tied to one forward and one session. Prefer `https`; pass the token via `WEBSSH_TOKEN` to keep it out of shell history.
 - **Telnet** is unencrypted between the gateway and the device; use it only on networks you trust.

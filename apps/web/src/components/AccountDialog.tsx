@@ -50,6 +50,7 @@ export function AccountDialog({ session, autoLock, onAutoLock, onSession, onLock
                 </div>
               </Section>
               <TwoFactor session={session} onSession={onSession} />
+              <GitHubLink />
               <ChangePassword session={session} onSession={onSession} />
               <Recovery session={session} />
             </>
@@ -274,3 +275,36 @@ function Activity() {
     </div>
   )
 }
+
+/** Sign in with GitHub: connect or disconnect this account's GitHub. */
+function GitHubLink() {
+  const [state, setState] = useState<{ enabled: boolean; login?: string } | null>(null)
+  const [error, setError] = useState('')
+  const load = () => api<{ enabled: boolean; login?: string }>('GET', '/api/me/github').then(setState, () => {})
+  useEffect(() => { load() }, [])
+  if (!state || (!state.enabled && !state.login)) return null
+  return (
+    <section className="acct-sec">
+      <h3>Sign in with GitHub</h3>
+      {state.login ? (
+        <>
+          <p className="pop-sub">Connected to <b>@{state.login}</b>. You can sign in with GitHub, then unlock with your master password{session2fa()}.</p>
+          <div className="acts">
+            <button className="btn" onClick={async () => {
+              setError('')
+              try { await api('DELETE', '/api/me/github'); load() } catch (e) { setError(message(e)) }
+            }}>Disconnect GitHub</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="pop-sub">Sign in with your GitHub account instead of your email and password. Your master password still unlocks the vault: GitHub never sees it.</p>
+          <div className="acts"><a className="btn" href="/api/auth/github/start?mode=link">Connect GitHub</a></div>
+        </>
+      )}
+      {error && <p className="form-error">{error}</p>}
+    </section>
+  )
+}
+
+const session2fa = () => " (and your 2FA code, if it's on)"

@@ -13,6 +13,8 @@ export interface LiveSession {
   stopRecording(): string | null
   /** The text selected in the terminal ('' when nothing is). */
   getSelection(): string
+  /** Token to reattach to this gateway session after a reload ('' if none). */
+  resumeToken(): string
 }
 
 export const liveSessions = new Map<string, LiveSession>()

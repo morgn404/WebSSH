@@ -238,6 +238,11 @@ class Vault {
     return out
   }
 
+  /** The (non-extractable) vault key, for "keep me unlocked on this device". */
+  keyHandle(): CryptoKey | null {
+    return this.key
+  }
+
   history(): Entry<HistoryItem> | undefined {
     for (const e of this.items.values()) if (e.kind === 'history') return e
   }

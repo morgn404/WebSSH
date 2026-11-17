@@ -118,3 +118,11 @@ CREATE TABLE IF NOT EXISTS recordings (
 );
 CREATE INDEX IF NOT EXISTS recordings_user ON recordings (user_id, started_at);
 CREATE INDEX IF NOT EXISTS recordings_started ON recordings (started_at);
+
+-- GitHub sign-in: at most one GitHub account per webssh account and vice versa.
+CREATE TABLE IF NOT EXISTS user_github (
+  user_id   TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  github_id INTEGER NOT NULL UNIQUE,
+  login     TEXT NOT NULL,
+  linked_at INTEGER NOT NULL
+);

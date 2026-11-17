@@ -26,7 +26,7 @@ async function unlockWith(keys: PasswordKeys, wrapped: string): Promise<CryptoKe
   return key
 }
 
-export async function signup(email: string, password: string, invite?: string): Promise<Opened> {
+export async function signup(email: string, password: string, invite?: string, github = false): Promise<Opened> {
   const raw = randomBytes(32)
   const creds = await newCredentials(password, raw)
   const rec = await newRecovery(raw)
@@ -36,6 +36,7 @@ export async function signup(email: string, password: string, invite?: string): 
   const kp = await newSharingKeypair(vaultKey)
   const session = await api<SignedIn>('POST', '/api/auth/signup', {
     email, ...creds, ...rec.material, publicKey: kp.publicKey, encPrivateKey: kp.encPrivateKey, invite: invite || undefined,
+    github: github || undefined,
   })
   return { session, vaultKey, recoveryCode: rec.code }
 }

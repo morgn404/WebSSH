@@ -50,6 +50,8 @@ interface Props {
   id: string
   title: string
   target: Target
+  /** Reattach to this still-running gateway session (after a page reload). */
+  resume?: string
   fontSize: number
   broadcast: boolean
   onMeta: (id: string, meta: Partial<SessionMeta>) => void
@@ -58,7 +60,7 @@ interface Props {
   onEdit: (id: string) => void
 }
 
-export const TerminalView = memo(function TerminalView({ id, title, target, fontSize, broadcast, onMeta, onClose, onReconnect, onEdit }: Props) {
+export const TerminalView = memo(function TerminalView({ id, title, target, resume, fontSize, broadcast, onMeta, onClose, onReconnect, onEdit }: Props) {
   const hostRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<() => void>(() => {})
@@ -89,6 +91,7 @@ export const TerminalView = memo(function TerminalView({ id, title, target, font
     let changed: { host: string; port: number; fingerprint: string } | undefined
     // Resume state: token from "ready" and output bytes received since then.
     let resumeToken = ''
+    let restoring = false
     let received = 0
     let lastReady: { fingerprint: string; algo: string } | null = null
     let retryTimer = 0
@@ -144,6 +147,7 @@ export const TerminalView = memo(function TerminalView({ id, title, target, font
       write: (data) => ready && send(data),
       focus: () => term.focus(),
       getSelection: () => term.getSelection(),
+      resumeToken: () => (finished ? '' : resumeToken),
       openSearch: () => setSearch((s) => ({ ...s, open: true })),
       startRecording: () => {
         recorder = new CastRecorder(term.cols, term.rows, titleRef.current)
@@ -227,7 +231,11 @@ export const TerminalView = memo(function TerminalView({ id, title, target, font
             ready = true
             lostAt = 0
             attempt = 0
-            if (m.gap) note('\r\n(Some output was lost while disconnected.)')
+            if (restoring) {
+              restoring = false
+              note('Reattached to your running session.')
+              term.focus()
+            } else if (m.gap) note('\r\n(Some output was lost while disconnected.)')
             received = m.offset ?? 0
             setPhase({ kind: 'ready', ...lastReady! }, { sftp: m.sftp })
             break
@@ -242,6 +250,20 @@ export const TerminalView = memo(function TerminalView({ id, title, target, font
           case 'error':
             finished = true
             ready = false
+            if (m.code === 'RESUME_GONE' && restoring) {
+              // Reopened after a reload, but the session has ended: start a new one.
+              restoring = false
+              resumeToken = ''
+              if (target.auth) {
+                finished = false
+                note('The previous session has ended. Connecting again…')
+                connect()
+                break
+              }
+              note('The session ended while the page was closed. Reconnect from the sidebar.')
+              setPhase({ kind: 'lost', why: 'Session ended while the page was closed' }, { sftp: undefined })
+              break
+            }
             if (m.code === 'RESUME_GONE') {
               note('\r\nThe session ended while you were disconnected.')
               setPhase({ kind: 'lost', why: 'Session ended while disconnected' }, { sftp: undefined })
@@ -283,6 +305,24 @@ export const TerminalView = memo(function TerminalView({ id, title, target, font
       }
       fitSafe()
       metaRef.current(id, { cols: term.cols, rows: term.rows })
+      if (resume && !target.e2e) {
+        // Back after a reload: replay what the session still holds, then carry on.
+        restoring = true
+        resumeToken = resume
+        setPhase({ kind: 'resuming', attempt: 1 })
+        openSocket({ t: 'resume', token: resume, offset: 0, cols: term.cols, rows: term.rows })
+        return
+      }
+      if (!target.auth) {
+        finished = true
+        note('This session ended while the page was closed. Reconnect from the sidebar.')
+        setPhase({ kind: 'lost', why: 'Session ended while the page was closed' })
+        return
+      }
+      connect()
+    }
+
+    const connect = () => {
       const via = target.jump?.map((j) => j.label || j.host).join(' → ')
       note(`Connecting to ${target.host}:${target.port}${via ? ` via ${via}` : ''}${target.e2e ? ' (end-to-end)' : ''} …`)
       openSocket({
@@ -410,6 +450,7 @@ export const TerminalView = memo(function TerminalView({ id, title, target, font
       termRef.current = null
       term.dispose()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, target])
 
   useEffect(() => {

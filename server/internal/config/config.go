@@ -43,6 +43,11 @@ type Config struct {
 	AIModel string
 	// RecordingDays is how long server-side session recordings are kept; 0 keeps them.
 	RecordingDays int
+	// GitHub sign-in (an OAuth app's client ID and secret); off unless both are set.
+	GitHubClientID, GitHubClientSecret string
+	// PublicURL is how browsers reach the gateway (e.g. https://ssh.example.com),
+	// for the OAuth callback. Empty: taken from each request.
+	PublicURL string
 }
 
 // parsePorts reads "7100-7109,7200" style lists.
@@ -96,6 +101,9 @@ func FromEnv() (Config, error) {
 		return c, err
 	}
 	c.AIModel = os.Getenv("WEBSSH_AI_MODEL")
+	c.GitHubClientID = os.Getenv("WEBSSH_GITHUB_CLIENT_ID")
+	c.GitHubClientSecret = os.Getenv("WEBSSH_GITHUB_CLIENT_SECRET")
+	c.PublicURL = strings.TrimSuffix(os.Getenv("WEBSSH_PUBLIC_URL"), "/")
 	if v := os.Getenv("WEBSSH_RECORDING_DAYS"); v != "" {
 		n, err := strconv.Atoi(v)
 		if err != nil || n < 0 {

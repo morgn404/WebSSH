@@ -626,3 +626,8 @@ a.btn { text-decoration: none; }
 .suggest button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .suggest kbd { font: 10px var(--mono); color: #8a8a8a; }
 .ai-command { height: 72px !important; font-size: 13px; }
+
+/* ── GitHub sign-in ── */
+.auth-or { display: flex; align-items: center; gap: 10px; margin: 16px 0 12px; color: var(--text-3); font-size: 12px; }
+.auth-or::before, .auth-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.github-btn { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; color: var(--text); }

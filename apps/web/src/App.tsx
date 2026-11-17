@@ -26,6 +26,7 @@ import { CommandDialog } from './components/CommandDialog'
 import { ShareDialog, WatchView } from './components/Sharing'
 import { loadAI, useAI } from './lib/ai'
 import { clearHistory } from './lib/history'
+import { loadWorkspace, saveWorkspace, stripTarget } from './lib/saved-workspace'
 import { AdminDialog } from './components/AdminDialog'
 import { moveHost } from './lib/share'
 import { downloadText, parseCast, type Cast } from './lib/cast'
@@ -128,6 +129,7 @@ export function App({ session, locked, prefs, setPrefs, onSession, onLock, onLog
       title: title ?? (saved?.label || sessionLabel(target)),
       color: color ?? saved?.color ?? HOST_COLORS[0],
       split,
+      hostId: saved?.id,
     })
   }, [])
 
@@ -150,7 +152,50 @@ export function App({ session, locked, prefs, setPrefs, onSession, onLock, onLog
 
   const onMeta = useCallback((id: string, meta: Partial<SessionMeta>) => dispatch({ type: 'meta', id, meta }), [])
   const onClose = useCallback((id: string) => dispatch({ type: 'close', id }), [])
-  const onReconnect = useCallback((id: string) => dispatch({ type: 'reconnect', id }), [])
+  const onReconnect = useCallback((id: string) => {
+    const s = wsRef.current.sessions.find((x) => x.id === id)
+    // Reopened after a reload without credentials: look them up again.
+    if (s && !s.target.auth) {
+      const h = hostsRef.current.find((x) => x.id === s.hostId)
+      const r = h && resolveHost(h, viewRef.current)
+      if (r && r.ok) return dispatch({ type: 'reconnect', id, target: r.target })
+      return setNotice('Open this host again from the sidebar.')
+    }
+    dispatch({ type: 'reconnect', id })
+  }, [])
+
+  // ── Reopen windows after a reload ──
+  const restoredRef = useRef(false)
+  useEffect(() => {
+    if (restoredRef.current) return
+    restoredRef.current = true
+    for (const s of loadWorkspace(session.user.id)) {
+      const h = s.hostId ? hostsRef.current.find((x) => x.id === s.hostId) : undefined
+      const r = h && resolveHost(h, viewRef.current)
+      if (!r?.ok && !s.resume) continue // nothing to reattach to, and no way to reconnect
+      const target = (r?.ok ? r.target : { ...s.target, auth: undefined }) as Target
+      dispatch({
+        type: 'open', target, title: s.title, color: s.color, hostId: s.hostId,
+        restore: { rect: s.rect, minimized: s.minimized, maximized: s.maximized, files: s.files, resume: s.target.e2e ? undefined : s.resume },
+      })
+    }
+  }, [session.user.id])
+
+  useEffect(() => {
+    const save = () => saveWorkspace(session.user.id, wsRef.current.sessions
+      .filter((s) => s.meta.phase !== 'ended' && s.meta.phase !== 'error')
+      .map((s) => ({
+        hostId: s.hostId, target: stripTarget(s.target), title: s.title, color: s.color,
+        rect: s.rect, minimized: s.minimized, maximized: s.maximized, files: s.files,
+        resume: liveSessions.get(s.id)?.resumeToken() || undefined,
+      })))
+    const t = setTimeout(save, 500)
+    window.addEventListener('pagehide', save)
+    return () => {
+      clearTimeout(t)
+      window.removeEventListener('pagehide', save)
+    }
+  }, [ws.sessions, session.user.id])
   const onAction = useCallback((id: string, action: WindowAction) => {
     const s = wsRef.current.sessions.find((x) => x.id === id)
     if (!s) return
@@ -473,6 +518,10 @@ export function App({ session, locked, prefs, setPrefs, onSession, onLock, onLog
               <button className="pop-item" onClick={() => { setPop(null); setAccount(true) }}>
                 <Icon name="user" size={14} /><span>Account &amp; security</span><span className="pop-hint">{session.user.email}</span>
               </button>
+              <label className="pop-item" title="The vault key stays in this browser, so a reload doesn't ask for your master password. Locking or signing out removes it.">
+                <input type="checkbox" checked={prefs.stayUnlocked} onChange={(e) => setPref('stayUnlocked', e.target.checked)} />
+                <span>Keep me unlocked on this device</span>
+              </label>
               <label className="pop-item">
                 <input type="checkbox" checked={prefs.suggest} onChange={(e) => setPref('suggest', e.target.checked)} />
                 <span>Command suggestions</span><span className="pop-hint">Ctrl+Space</span>

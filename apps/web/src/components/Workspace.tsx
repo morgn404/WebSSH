@@ -83,6 +83,7 @@ export function Workspace(p: Props) {
                   id={s.id}
                   title={s.title}
                   target={s.target}
+                  resume={s.resume}
                   fontSize={p.fontSize}
                   broadcast={p.broadcast}
                   onMeta={p.onMeta}

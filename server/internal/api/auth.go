@@ -59,6 +59,8 @@ type sessionResp struct {
 	Keypair    *keypairResp `json:"keypair,omitempty"`
 	Policy     *policyResp  `json:"policy,omitempty"`
 	SignupOpen bool         `json:"signupOpen"`
+	// GitHub sign-in is configured on this gateway.
+	GitHub bool `json:"github"`
 }
 
 func (a *API) toSession(r *http.Request, u *store.User) sessionResp {
@@ -66,6 +68,7 @@ func (a *API) toSession(r *http.Request, u *store.User) sessionResp {
 		User:   &userResp{u.ID, u.Email, u.TOTPSecret != nil, u.IsAdmin},
 		Keys:   &keysResp{json.RawMessage(u.KDF), u.Salt, u.WrappedKey},
 		Policy: &policyResp{Require2FA: a.require2FA(r.Context())},
+		GitHub: a.githubEnabled(),
 	}
 	if u.PublicKey != "" {
 		s.Keypair = &keypairResp{u.PublicKey, u.EncPrivateKey}
@@ -84,7 +87,7 @@ func (a *API) signupOpen(r *http.Request) bool {
 func (a *API) session(w http.ResponseWriter, r *http.Request) {
 	p := a.lookup(r)
 	if p == nil {
-		writeJSON(w, http.StatusOK, sessionResp{SignupOpen: a.signupOpen(r)})
+		writeJSON(w, http.StatusOK, sessionResp{SignupOpen: a.signupOpen(r), GitHub: a.githubEnabled()})
 		return
 	}
 	writeJSON(w, http.StatusOK, a.toSession(r, p.user))
@@ -157,6 +160,8 @@ func (a *API) signupHandler(w http.ResponseWriter, r *http.Request) {
 		RecoveryAuth       string `json:"recoveryAuth"`
 		keypairReq
 		Invite string `json:"invite,omitempty"`
+		// GitHub: link the GitHub account from a pending GitHub sign-up.
+		GitHub bool `json:"github,omitempty"`
 	}
 	if !decode(w, r, &req) || a.rateLimited(w, r) {
 		return
@@ -220,6 +225,9 @@ func (a *API) signupHandler(w http.ResponseWriter, r *http.Request) {
 	if err := a.startSession(w, r, u.ID); err != nil {
 		a.fail(w, err)
 		return
+	}
+	if req.GitHub {
+		a.linkPendingSignup(w, r, u.ID, email)
 	}
 	if inv != nil {
 		_ = a.db.DeleteInvite(r.Context(), invHash)

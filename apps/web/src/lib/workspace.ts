@@ -23,6 +23,10 @@ export interface Rect {
 export interface Session {
   id: string
   target: Target
+  /** The saved host it was opened from, so it can be reopened after a reload. */
+  hostId?: string
+  /** Reattach to this still-running gateway session instead of connecting. */
+  resume?: string
   title: string
   color: string
   /** Bumped to remount the terminal (reconnect). */
@@ -45,7 +49,11 @@ export interface WorkspaceState {
 
 export type Action =
   /** `split`: open beside an existing window, sharing its area (right or below). */
-  | { type: 'open'; target: Target; title: string; color: string; split?: { id: string; dir: 'right' | 'down' } }
+  | {
+      type: 'open'; target: Target; title: string; color: string; split?: { id: string; dir: 'right' | 'down' }; hostId?: string
+      /** Reopening a window saved before a reload. */
+      restore?: { rect: Rect; minimized: boolean; maximized: boolean; files: boolean; resume?: string }
+    }
   | { type: 'close'; id: string }
   | { type: 'focus'; id: string }
   | { type: 'setRect'; id: string; rect: Rect }
@@ -96,13 +104,15 @@ export function workspaceReducer(s: WorkspaceState, a: Action): WorkspaceState {
       const session: Session = {
         id: crypto.randomUUID(),
         target: a.target,
+        hostId: a.hostId,
+        resume: a.restore?.resume,
         title: a.title,
         color: a.color,
         attempt: 0,
-        rect: defaultRect(s.sessions.length, s.area),
-        minimized: false,
-        maximized: false,
-        files: false,
+        rect: a.restore ? clampRect(a.restore.rect, s.area) : defaultRect(s.sessions.length, s.area),
+        minimized: a.restore?.minimized ?? false,
+        maximized: a.restore?.maximized ?? false,
+        files: a.restore?.files ?? false,
         z,
         meta: { phase: 'connecting', cols: 0, rows: 0 },
       }
@@ -151,6 +161,7 @@ export function workspaceReducer(s: WorkspaceState, a: Action): WorkspaceState {
         sessions: update(s, a.id, (x) => ({
           ...x,
           target: a.target ?? x.target,
+          resume: undefined,
           attempt: x.attempt + 1,
           meta: { phase: 'connecting', cols: x.meta.cols, rows: x.meta.rows },
         })),

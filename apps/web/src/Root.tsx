@@ -1,8 +1,10 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { api, onPolicyBlock, type SessionInfo, type SignedIn } from './lib/api'
 import { logout, type Opened } from './lib/account'
 import { credentialCache } from './lib/live'
 import { getPrefs, type Prefs } from './lib/storage'
+import { forgetDeviceKeys, loadDeviceKey, saveDeviceKey } from './lib/devicekey'
+import { clearSavedWorkspaces } from './lib/saved-workspace'
 import { vault } from './lib/vault'
 import { refreshTeams, startTeams, stopTeams } from './lib/teams'
 import { AuthScreen, LockScreen, RecoveryCode } from './components/AuthScreens'
@@ -14,27 +16,51 @@ const App = lazy(() => import('./App').then((m) => ({ default: m.App })))
 type Phase =
   | { k: 'loading' }
   | { k: 'offline'; msg: string }
-  | { k: 'auth'; signupOpen: boolean }
+  | { k: 'auth'; signupOpen: boolean; github: boolean }
   // App stays mounted while locked so open SSH sessions survive a screen lock.
   | { k: 'app'; session: SignedIn; locked: boolean; mounted: boolean; recoveryCode?: string }
 
 // An invitation link (/?invite=…) opens sign-up for one email address.
 const inviteToken = new URLSearchParams(location.search).get('invite') ?? undefined
 const clearInvite = () => history.replaceState(null, '', location.pathname)
+// Coming back from GitHub (/?github=…): what happened there.
+const githubResult = new URLSearchParams(location.search).get('github') ?? undefined
+if (githubResult) history.replaceState(null, '', location.pathname)
+const GITHUB_NOTICES: Record<string, string> = {
+  linked: 'GitHub is connected. You can now sign in with GitHub.',
+  taken: 'That GitHub account is already connected to another webssh account.',
+  error: "GitHub sign-in didn't work. Try again.",
+  cancelled: 'GitHub sign-in was cancelled.',
+  off: "GitHub sign-in isn't set up on this gateway.",
+}
 
 export function Root() {
   const [phase, setPhase] = useState<Phase>({ k: 'loading' })
   const [policyBlock, setPolicyBlock] = useState(false)
   const [prefs, setPrefs] = useState<Prefs>(getPrefs)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState(() => (githubResult && GITHUB_NOTICES[githubResult]) || '')
 
   const load = useCallback(async () => {
     try {
       const s = await api<SessionInfo>('GET', '/api/session')
       if (s.user && inviteToken) clearInvite() // invitations are for new accounts
+      // "Keep me unlocked on this device": open straight away with the stored key.
+      if (s.user && s.keys && getPrefs().stayUnlocked) {
+        const key = await loadDeviceKey(s.user.id)
+        if (key) {
+          try {
+            const session = await openVaultRef.current(key, { user: s.user, keys: s.keys, keypair: s.keypair, policy: s.policy })
+            setPhase({ k: 'app', session, locked: false, mounted: true })
+            return
+          } catch {
+            vault.lock()
+            await forgetDeviceKeys()
+          }
+        }
+      }
       setPhase(s.user && s.keys
         ? { k: 'app', session: { user: s.user, keys: s.keys, keypair: s.keypair, policy: s.policy }, locked: true, mounted: false }
-        : { k: 'auth', signupOpen: s.signupOpen })
+        : { k: 'auth', signupOpen: s.signupOpen, github: !!s.github })
     } catch (e) {
       setPhase({ k: 'offline', msg: e instanceof Error ? e.message : 'Gateway unreachable.' })
     }
@@ -59,13 +85,18 @@ export function Root() {
     }
   }
 
+  const openVaultRef = useRef(openVault)
+  openVaultRef.current = openVault
+
   const opened = async (o: Opened, isNew: boolean) => {
     if (inviteToken) clearInvite()
     const session = await openVault(o.vaultKey, o.session, isNew)
+    if (prefs.stayUnlocked) saveDeviceKey(session.user.id, o.vaultKey)
     setPhase({ k: 'app', session, locked: false, mounted: true, recoveryCode: o.recoveryCode })
   }
 
   const lock = useCallback(() => {
+    forgetDeviceKeys()
     vault.lock()
     stopTeams()
     credentialCache.clear()
@@ -76,12 +107,25 @@ export function Root() {
     try {
       await logout()
     } finally {
+      await forgetDeviceKeys()
+      clearSavedWorkspaces()
       vault.lock()
       location.reload() // also tears down every SSH session
     }
   }, [])
 
   const locked = phase.k === 'app' && phase.locked
+
+  // Switching the option applies at once: store the open vault's key, or forget it.
+  const userId = phase.k === 'app' ? phase.session.user.id : ''
+  useEffect(() => {
+    if (!prefs.stayUnlocked) {
+      forgetDeviceKeys()
+      return
+    }
+    const key = vault.keyHandle()
+    if (userId && !locked && key) saveDeviceKey(userId, key)
+  }, [prefs.stayUnlocked, userId, locked])
 
   // Auto-lock after inactivity (keystrokes in terminals count as activity).
   useEffect(() => {
@@ -116,7 +160,14 @@ export function Root() {
       </div>
     )
   }
-  if (phase.k === 'auth') return <AuthScreen signupOpen={phase.signupOpen} invite={inviteToken} onOpened={opened} />
+  if (phase.k === 'auth') {
+    return (
+      <>
+        <AuthScreen signupOpen={phase.signupOpen} invite={inviteToken} github={phase.github} githubResult={githubResult} onOpened={opened} />
+        {notice && <div className="notice" role="status">{notice}</div>}
+      </>
+    )
+  }
 
   const s = phase.session
   const needs2fa = !s.user.totp && (policyBlock || !!s.policy?.require2fa)
@@ -142,6 +193,7 @@ export function Root() {
           keys={phase.session.keys}
           onUnlocked={async (key) => {
             const session = await openVault(key, phase.session)
+            if (prefs.stayUnlocked) saveDeviceKey(session.user.id, key)
             setPhase((p) => (p.k === 'app' ? { ...p, session, locked: false, mounted: true } : p))
           }}
           onLogout={signOut}

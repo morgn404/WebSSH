@@ -67,6 +67,8 @@ export interface SessionInfo {
   keypair?: Keypair
   policy?: Policy
   signupOpen: boolean
+  /** Sign in with GitHub is set up on this gateway. */
+  github?: boolean
 }
 
 export interface AuditEvent {

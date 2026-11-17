@@ -41,9 +41,11 @@ export interface Prefs {
   autoLock: number
   /** Remember commands and suggest completions. */
   suggest: boolean
+  /** Keep the vault key in this browser so a reload doesn't lock (lib/devicekey.ts). */
+  stayUnlocked: boolean
 }
 
-export const getPrefs = (): Prefs => ({ layout: 'windows', fontSize: 13, sidebar: true, autoLock: 15, suggest: true, ...read<Partial<Prefs>>(PREFS, {}) })
+export const getPrefs = (): Prefs => ({ layout: 'windows', fontSize: 13, sidebar: true, autoLock: 15, suggest: true, stayUnlocked: false, ...read<Partial<Prefs>>(PREFS, {}) })
 export const savePrefs = (p: Prefs) => write(PREFS, p)
 
 export type ThemePref = 'system' | 'light' | 'dark'
