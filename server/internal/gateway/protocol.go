@@ -1,6 +1,6 @@
 package gateway
 
-import "github.com/k4ran909/webssh/internal/sshcore"
+import "github.com/morgn404/WebSSH/internal/sshcore"
 
 // The terminal protocol is defined in sshcore, which the in-browser client
 // for end-to-end sessions shares.

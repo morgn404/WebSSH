@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/k4ran909/webssh/internal/store"
+	"github.com/morgn404/WebSSH/internal/store"
 )
 
 // Client-side KDF parameters. The server only validates bounds and hands them back.

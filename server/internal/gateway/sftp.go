@@ -9,7 +9,7 @@ import (
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 
-	"github.com/k4ran909/webssh/internal/sftpweb"
+	"github.com/morgn404/WebSSH/internal/sftpweb"
 )
 
 // SFTP rides on the SSH connection of an open terminal session, so there is

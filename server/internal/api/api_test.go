@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k4ran909/webssh/internal/config"
-	"github.com/k4ran909/webssh/internal/store"
+	"github.com/morgn404/WebSSH/internal/config"
+	"github.com/morgn404/WebSSH/internal/store"
 )
 
 // The server treats all key material as opaque, so tests use random bytes

@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k4ran909/webssh/internal/config"
-	"github.com/k4ran909/webssh/internal/gateway"
-	"github.com/k4ran909/webssh/internal/store"
+	"github.com/morgn404/WebSSH/internal/config"
+	"github.com/morgn404/WebSSH/internal/gateway"
+	"github.com/morgn404/WebSSH/internal/store"
 )
 
 func TestRecordings(t *testing.T) {

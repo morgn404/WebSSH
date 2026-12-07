@@ -25,8 +25,8 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
 
-	"github.com/k4ran909/webssh/internal/config"
-	"github.com/k4ran909/webssh/internal/sshcore"
+	"github.com/morgn404/WebSSH/internal/config"
+	"github.com/morgn404/WebSSH/internal/sshcore"
 )
 
 // testSSHServer is a tiny in-process SSH server: password alice/s3cret or the

@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/k4ran909/webssh/internal/config"
-	"github.com/k4ran909/webssh/internal/store"
+	"github.com/morgn404/WebSSH/internal/config"
+	"github.com/morgn404/WebSSH/internal/store"
 )
 
 const cookieName = "webssh_session"

@@ -14,8 +14,8 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
 
-	"github.com/k4ran909/webssh/internal/recording"
-	"github.com/k4ran909/webssh/internal/sshcore"
+	"github.com/morgn404/WebSSH/internal/recording"
+	"github.com/morgn404/WebSSH/internal/sshcore"
 )
 
 // ringSize is how much recent output is kept for a reconnecting browser.

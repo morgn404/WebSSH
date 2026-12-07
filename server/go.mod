@@ -1,4 +1,4 @@
-module github.com/k4ran909/webssh
+module github.com/morgn404/WebSSH
 
 go 1.26.0
 

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/k4ran909/webssh/internal/config"
+	"github.com/morgn404/WebSSH/internal/config"
 )
 
 // fakeGitHub answers the OAuth token exchange and the user API for one user.

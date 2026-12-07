@@ -28,7 +28,7 @@ import (
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
 
-	"github.com/k4ran909/webssh/internal/sshcore"
+	"github.com/morgn404/WebSSH/internal/sshcore"
 )
 
 const (

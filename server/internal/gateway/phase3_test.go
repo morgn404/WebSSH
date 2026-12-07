@@ -17,7 +17,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/k4ran909/webssh/internal/config"
+	"github.com/morgn404/WebSSH/internal/config"
 )
 
 // readyWithOutput connects and returns the client plus the ready message.

@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/k4ran909/webssh/internal/store"
+	"github.com/morgn404/WebSSH/internal/store"
 )
 
 // Gateway administration: the first account manages users, invitations,

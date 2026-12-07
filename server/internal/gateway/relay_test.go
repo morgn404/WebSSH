@@ -11,7 +11,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/k4ran909/webssh/internal/sshcore"
+	"github.com/morgn404/WebSSH/internal/sshcore"
 )
 
 func relayURL(wsURL string) string { return strings.TrimSuffix(wsURL, "/ws") + "/relay" }

@@ -6,7 +6,7 @@ import (
 	"net/netip"
 	"time"
 
-	"github.com/k4ran909/webssh/internal/sshcore"
+	"github.com/morgn404/WebSSH/internal/sshcore"
 )
 
 // Ranges that are not covered by netip's Is* helpers but must never be

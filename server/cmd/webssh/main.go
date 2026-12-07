@@ -12,12 +12,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/k4ran909/webssh/internal/ai"
-	"github.com/k4ran909/webssh/internal/api"
-	"github.com/k4ran909/webssh/internal/config"
-	"github.com/k4ran909/webssh/internal/gateway"
-	"github.com/k4ran909/webssh/internal/store"
-	"github.com/k4ran909/webssh/internal/web"
+	"github.com/morgn404/WebSSH/internal/ai"
+	"github.com/morgn404/WebSSH/internal/api"
+	"github.com/morgn404/WebSSH/internal/config"
+	"github.com/morgn404/WebSSH/internal/gateway"
+	"github.com/morgn404/WebSSH/internal/store"
+	"github.com/morgn404/WebSSH/internal/web"
 )
 
 func main() {

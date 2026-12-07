@@ -11,7 +11,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/k4ran909/webssh/internal/sshcore"
+	"github.com/morgn404/WebSSH/internal/sshcore"
 )
 
 // Telnet, for old switches, routers and lab gear that don't speak SSH. It is

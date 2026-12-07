@@ -16,7 +16,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/k4ran909/webssh/internal/sshcore"
+	"github.com/morgn404/WebSSH/internal/sshcore"
 )
 
 // End-to-end sessions: the browser runs the SSH client itself (in

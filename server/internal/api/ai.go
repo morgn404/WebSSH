@@ -8,7 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/k4ran909/webssh/internal/ai"
+	"github.com/morgn404/WebSSH/internal/ai"
 )
 
 // Explainer is the optional AI helper (internal/ai), behind an interface so

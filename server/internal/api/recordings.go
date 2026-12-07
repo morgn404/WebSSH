@@ -13,9 +13,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/k4ran909/webssh/internal/gateway"
-	"github.com/k4ran909/webssh/internal/recording"
-	"github.com/k4ran909/webssh/internal/store"
+	"github.com/morgn404/WebSSH/internal/gateway"
+	"github.com/morgn404/WebSSH/internal/recording"
+	"github.com/morgn404/WebSSH/internal/store"
 )
 
 // Server-side session recordings. The gateway records the output of every

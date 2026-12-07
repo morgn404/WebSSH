@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/k4ran909/webssh/internal/ai"
-	"github.com/k4ran909/webssh/internal/store"
+	"github.com/morgn404/WebSSH/internal/ai"
+	"github.com/morgn404/WebSSH/internal/store"
 )
 
 type fakeAI struct{ got, where string }

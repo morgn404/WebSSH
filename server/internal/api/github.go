@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/k4ran909/webssh/internal/store"
+	"github.com/morgn404/WebSSH/internal/store"
 )
 
 // Sign in with GitHub. GitHub only replaces the email-and-password step:

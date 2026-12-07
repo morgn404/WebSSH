@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/k4ran909/webssh/internal/store"
+	"github.com/morgn404/WebSSH/internal/store"
 )
 
 // Teams share a vault the server can't read. The browser of whoever creates

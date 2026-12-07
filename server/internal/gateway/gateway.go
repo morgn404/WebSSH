@@ -16,9 +16,9 @@ import (
 	"github.com/coder/websocket"
 	"golang.org/x/crypto/ssh/agent"
 
-	"github.com/k4ran909/webssh/internal/config"
-	"github.com/k4ran909/webssh/internal/recording"
-	"github.com/k4ran909/webssh/internal/sshcore"
+	"github.com/morgn404/WebSSH/internal/config"
+	"github.com/morgn404/WebSSH/internal/recording"
+	"github.com/morgn404/WebSSH/internal/sshcore"
 )
 
 const (
